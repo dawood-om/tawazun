@@ -1460,7 +1460,7 @@ const billLive=(b,m=mkey())=>!b.from||m>=b.from;
 const billAmt=(b,m=mkey())=>b.var&&b.amt&&b.amt[m]>0?b.amt[m]:+b.amount||0;
 const billNeeds=(b,m=mkey())=>!!b.var&&!(b.amt&&b.amt[m]>0);
 function billsMigrate10(s){if(s.bills10)return;const m=mkey();(s.bills||[]).forEach(b=>{if(!b.paid||!b.paid[m])b.from=nextMkey()});s.bills10=1}
-function walletMigrate(s){billsMigrate10(s);walletMigrate5(s);walletMigrate6(s);walletMigrate7(s);walletMigrate8(s);walletMigrate9(s);if(s.wallet4)return;s.plan=s.plan||JSON.parse(JSON.stringify(PLAN_DEF));s.plan.buckets=s.plan.buckets||{...PLAN_DEF.buckets};
+function walletMigrate(s){billsMigrate10(s);walletMigrate5(s);walletMigrate6(s);walletMigrate7(s);walletMigrate8(s);walletMigrate9(s);walletMigrate10(s);if(s.wallet4)return;s.plan=s.plan||JSON.parse(JSON.stringify(PLAN_DEF));s.plan.buckets=s.plan.buckets||{...PLAN_DEF.buckets};
   (s.expenses||[]).forEach(e=>{const t=OLD2NEW[e.cat];if(!t)return;e.cat=t[0];if(t[0]==='الالتزامات')e.sub=t[1]||(SUBS.includes(e.note)?e.note:'أخرى')});
   s.salaries=s.salaries||{};const m=mkey();if(s.monthFixed&&s.monthFixed[m]&&!s.salaries[m])s.salaries[m]={amount:s.plan.salary,at:dkey()};
   s.events=s.events||EVENTS_DEF.map(([name,kind,when,fund])=>({id:uid(),name,kind,date:kind==='date'?when:'',h:kind==='hijri'?when:'',cost:0,fund}));s.wallet4=1}
@@ -1474,6 +1474,11 @@ function walletMigrate7(s){if(s.wallet7)return;const N='جمعية',cur=ckey(),p
   if(p){const r=(p.fixed||[]).find(x=>x[0]===N);p.jamiya=r?+r[1]:(p.jamiya??PLAN_DEF.jamiya);p.fixed=(p.fixed||[]).filter(x=>x[0]!==N)}
   const mf=(s.monthFixed||{})[cur];if(mf)delete mf[N];const hp=(s.hPaid||{})[cur];
   if(hp&&N in hp){s.funds[N]=(s.funds[N]||0)-hp[N];(s.expenses=s.expenses||[]).push({id:uid(),date:dkey(),amount:hp[N],cat:'الجمعية',sub:'',note:'الجمعية'});delete hp[N]}s.wallet7=1}
+/* the usual حصالة amounts reach this cycle (and later ones) for items not paid yet, unless the month was set to its own amount */
+function hSync(s,old={}){const cur=ckey(),fx=(s.plan||PLAN_DEF).fixed;Object.entries(s.monthFixed||{}).forEach(([k,mf])=>{if(k<cur)return;const paid=(s.hPaid||{})[k]||{};
+  fx.forEach(([n,a])=>{if(n in paid)return;if(!(n in mf)||!(+mf[n]>0)||(n in old&&+mf[n]===+old[n]))mf[n]=+a})})}
+/* wallet10: items saved with 0 for this cycle before their usual amount was set now show that amount */
+function walletMigrate10(s){if(s.wallet10)return;hSync(s);s.wallet10=1}
 function walletMigrate5(s){if(s.wallet5)return;(s.expenses||[]).forEach(e=>{if(e.sub==='سداد الفيزا'){e.cat='الفيزا';e.sub=''}});s.wallet5=1}
 function blank(){return{v:1,settings:{...DEF},plans:{},focusLog:{},ratings:{},habits:[],health:{},weights:[],groceries:[],errands:[],kids:[],kidEvents:[],bills:[],budgets:{},expenses:[],goals:[],ui:{beiti:'groceries'},tasks:[],top:{},prayed:{},garden:[],fired:{},focus:{mode:'idle'},masar:2,matrix:1,planV2:1}}
 function sample(){
@@ -3218,9 +3223,9 @@ const F={
     if(e.kind!=='hijri'){const ds=[...new Set([...f.querySelectorAll('[name=date]')].map(i=>i.value).filter(Boolean))].sort();e.date=ds[0]||'';e.dates=ds.slice(1);e.once=!!v.once}
     if(v.fund==='__new'){S.plan=S.plan||JSON.parse(JSON.stringify(PLAN_DEF));if(!S.plan.fixed.some(r=>r[0]===e.name))S.plan.fixed.push([e.name,0]);e.fund=e.name}else e.fund=v.fund||'';
     closeSheet();toast('انحفظت المناسبة')},
-  plan:(v,f)=>{const sal=num(v.salary);if(!(sal>0)){toast('اكتب الراتب رقماً');return false}const bk={rashan:num(v.rashan||'0')||0,cons:num(v.cons||'0')||0,commit:v.commit===''?null:num(v.commit)};
+  plan:(v,f)=>{const sal=num(v.salary);const oldFx=Object.fromEntries((S.plan||PLAN_DEF).fixed);if(!(sal>0)){toast('اكتب الراتب رقماً');return false}const bk={rashan:num(v.rashan||'0')||0,cons:num(v.cons||'0')||0,commit:v.commit===''?null:num(v.commit)};
     const read=k=>[...f.querySelectorAll(`[data-row="${k}"]`)].map(r=>[r.querySelector('[name=n]').value.trim(),num(r.querySelector('[name=a]').value.trim()||'0')]).filter(([n,a])=>n&&(k==='fixed'?a>=0:a>0));
-    S.plan={salary:sal,jamiya:(S.plan||PLAN_DEF).jamiya??PLAN_DEF.jamiya,mine:mineCap(),gifts:giftsOf(),fixed:read('fixed'),ration:read('ration'),buckets:bk};const sr=(S.salaries||{})[wMonth];if(sr)sr.amount=sal;const mf=(S.monthFixed||{})[wMonth];if(mf)S.plan.fixed.forEach(([n,a])=>{if(!(n in mf))mf[n]=a});closeSheet();toast('انحفظت الإعدادات')},
+    S.plan={salary:sal,jamiya:(S.plan||PLAN_DEF).jamiya??PLAN_DEF.jamiya,mine:mineCap(),gifts:giftsOf(),fixed:read('fixed'),ration:read('ration'),buckets:bk};const sr=(S.salaries||{})[wMonth];if(sr)sr.amount=sal;hSync(S,oldFx);closeSheet();toast('انحفظت الإعدادات')},
   budget:v=>{const b=num(v.budget);if(!(b>=0)){toast('اكتب الميزانية رقماً');return false}S.budgets[wMonth]=b},
   'rc-save':v=>rcApply(v.raw,true),
   'kh-save':v=>{const k=khS();if(!k.done)return;const n=x=>Math.max(0,Math.round(num(x)||0)),d=k.done,note=(v.note||'').trim(),x={id:uid(),date:dkey(),act:d.act,min:d.act==='lang'&&n(v.mins)?n(v.mins):d.min,detail:d.detail||undefined};if(n(v.pages)){x.pages=n(v.pages);if(k.bookP&&d.act==='read')k.bookP.page=Math.min(k.bookP.total,k.bookP.page+x.pages)}if(n(v.words))x.words=n(v.words);if((v.what||'').trim())x.what=v.what.trim();k.sessions.push(x);if(note)k.notes.push({id:uid(),text:note,date:dkey(),act:d.act});k.done=null;toast(khStreak()>1?`انحفظ ✨ ${khStreak()} أيام متتالية`:'انحفظ إنجازك ✨')},
