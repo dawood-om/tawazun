@@ -1430,7 +1430,8 @@ const EVENTS_DEF=[['تجديد السيارة','date','','التجديد'],['ت�
 const sumRows=r=>r.reduce((a,x)=>a+(+x[1]||0),0);
 const planAmt=n=>+((S.plan||PLAN_DEF).fixed.find(r=>r[0]===n)||[0,0])[1];
 const fixedFor=m=>{const p=S.plan||PLAN_DEF,mf=(S.monthFixed||{})[m];return mf?Object.entries(mf):p.fixed};
-const salaryOf=m=>{const r=(S.salaries||{})[m];return r?+r.amount:(S.plan||PLAN_DEF).salary};
+/* a month recorded with 0 (before a salary was set) falls back to the usual salary */
+const salaryOf=m=>{const r=(S.salaries||{})[m];return r&&+r.amount>0?+r.amount:(S.plan||PLAN_DEF).salary};
 /* one month in numbers: budgets, what each section spent, and what is left of that month's salary */
 const mineCap=()=>+((S.plan||{}).mine??20);
 const giftsOf=()=>((S.plan||{}).gifts||PLAN_DEF.gifts);
@@ -3219,7 +3220,7 @@ const F={
     closeSheet();toast('انحفظت المناسبة')},
   plan:(v,f)=>{const sal=num(v.salary);if(!(sal>0)){toast('اكتب الراتب رقماً');return false}const bk={rashan:num(v.rashan||'0')||0,cons:num(v.cons||'0')||0,commit:v.commit===''?null:num(v.commit)};
     const read=k=>[...f.querySelectorAll(`[data-row="${k}"]`)].map(r=>[r.querySelector('[name=n]').value.trim(),num(r.querySelector('[name=a]').value.trim()||'0')]).filter(([n,a])=>n&&(k==='fixed'?a>=0:a>0));
-    S.plan={salary:sal,jamiya:(S.plan||PLAN_DEF).jamiya??PLAN_DEF.jamiya,mine:mineCap(),gifts:giftsOf(),fixed:read('fixed'),ration:read('ration'),buckets:bk};const mf=(S.monthFixed||{})[wMonth];if(mf)S.plan.fixed.forEach(([n,a])=>{if(!(n in mf))mf[n]=a});closeSheet();toast('انحفظت الإعدادات')},
+    S.plan={salary:sal,jamiya:(S.plan||PLAN_DEF).jamiya??PLAN_DEF.jamiya,mine:mineCap(),gifts:giftsOf(),fixed:read('fixed'),ration:read('ration'),buckets:bk};const sr=(S.salaries||{})[wMonth];if(sr)sr.amount=sal;const mf=(S.monthFixed||{})[wMonth];if(mf)S.plan.fixed.forEach(([n,a])=>{if(!(n in mf))mf[n]=a});closeSheet();toast('انحفظت الإعدادات')},
   budget:v=>{const b=num(v.budget);if(!(b>=0)){toast('اكتب الميزانية رقماً');return false}S.budgets[wMonth]=b},
   'rc-save':v=>rcApply(v.raw,true),
   'kh-save':v=>{const k=khS();if(!k.done)return;const n=x=>Math.max(0,Math.round(num(x)||0)),d=k.done,note=(v.note||'').trim(),x={id:uid(),date:dkey(),act:d.act,min:d.act==='lang'&&n(v.mins)?n(v.mins):d.min,detail:d.detail||undefined};if(n(v.pages)){x.pages=n(v.pages);if(k.bookP&&d.act==='read')k.bookP.page=Math.min(k.bookP.total,k.bookP.page+x.pages)}if(n(v.words))x.words=n(v.words);if((v.what||'').trim())x.what=v.what.trim();k.sessions.push(x);if(note)k.notes.push({id:uid(),text:note,date:dkey(),act:d.act});k.done=null;toast(khStreak()>1?`انحفظ ✨ ${khStreak()} أيام متتالية`:'انحفظ إنجازك ✨')},
