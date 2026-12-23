@@ -1382,7 +1382,7 @@ const fmt=n=>new Intl.NumberFormat('en-US',{maximumFractionDigits:3}).format(Mat
 /* Omani rial: 1 rial = 1000 baisa, so money shows 3 decimals unless the amount is whole */
 const fmtMoney=n=>{const r=Math.round(n*1000)/1000;return new Intl.NumberFormat('en-US',r%1?{minimumFractionDigits:3,maximumFractionDigits:3}:{maximumFractionDigits:0}).format(r)};
 const money=n=>`${fmtMoney(n)} ${esc(S.settings.currency)}`;
-const LOC='ar-SA-u-nu-latn';
+const LOC='ar-SA-u-ca-gregory-nu-latn';
 const DAYS=['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const fmtDateLong=d=>new Intl.DateTimeFormat(LOC,{weekday:'long',day:'numeric',month:'long'}).format(d);
 const fmtDay=d=>new Intl.DateTimeFormat(LOC,{weekday:'long',day:'numeric',month:'short'}).format(d);
